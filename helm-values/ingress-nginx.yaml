@@ -1,0 +1,20 @@
+# Chart ingress-nginx/ingress-nginx 4.15.1 (solo para kind; MicroK8s trae su propio addon).
+# La IngressClass se llama "public" (igual que el addon de MicroK8s) para que los
+# manifiestos de manifest/ funcionen sin cambios en ambas plataformas.
+controller:
+  ingressClass: public
+  ingressClassResource:
+    name: public
+    controllerValue: k8s.io/ingress-nginx
+    default: true
+  # kind publica los puertos 80/443 del nodo en 127.0.0.1 del host (cluster/kind-config.yaml).
+  hostPort:
+    enabled: true
+    ports:
+      http: 80
+      https: 443
+  service:
+    type: ClusterIP
+  # Con hostPort, dos pods no pueden ocupar el mismo puerto durante un rolling update.
+  updateStrategy:
+    type: Recreate

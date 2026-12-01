@@ -1,0 +1,25 @@
+# Chart prometheus-community/kube-prometheus-stack 94.2.2, namespace monitoring.
+# IMPORTANTE: el release DEBE llamarse "kube-prometheus-stack":
+#  - manifest/dvwa-alerts.yaml se descubre por la label release=kube-prometheus-stack
+#  - manifest/monitoring-ingress.yaml apunta a los Services kube-prometheus-stack-grafana / -prometheus
+
+prometheus:
+  prometheusSpec:
+    retention: 6h
+
+grafana:
+  adminPassword: admin123
+  defaultDashboardsTimezone: browser
+  # El datasource Prometheus queda con uid "prometheus" (default del chart), que es el que
+  # usa el dashboard de manifest/dvwa-dashboard.yaml.
+
+# Componentes del control-plane que en kind y MicroK8s no exponen métricas al clúster:
+# dejarlos activos solo genera targets caídos y alertas falsas (KubeSchedulerDown, etc.).
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false

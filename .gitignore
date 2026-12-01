@@ -1,0 +1,9 @@
+# kubeconfig generado por "lab up cluster" (contiene credenciales del clúster local)
+.kube/
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

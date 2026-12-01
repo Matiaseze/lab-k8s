@@ -1,0 +1,31 @@
+Caso 3b - Falco: deteccion de explotacion REAL (no simulada)
+======================================================
+Fecha de captura: 2026-08-27 20:31:59 -0300
+Origen: modulo Command Injection de DVWA (via navegador, http://dvwa.local),
+        campo de ping con payload "dvwa.local" (comando base de la vulnerabilidad,
+        ejecutado sin inyeccion adicional para esta prueba).
+
+A diferencia de la prueba anterior (dvwa-falco-detection.log, hecha con
+"kubectl exec" simulando el resultado de una command injection), esta captura
+corresponde a la explotacion real de la vulnerabilidad a traves de la
+aplicacion web.
+
+Regla disparada: Shell spawned by untrusted binary
+Motivo: Apache (proceso www-data) invoco a PHP, que ejecuto exec()/system(),
+lo cual genero un proceso shell (/bin/dash) hijo de apache2 - un servidor web
+nunca deberia abrir una shell por si mismo.
+
+Cadena de procesos observada:
+  main.sh -> apache2 -> apache2 (worker, www-data) -> sh -c "ping -c 4 dvwa.local"
+
+Metadata del pod (correcta, gracias al socket de containerd de MicroK8s):
+  container_name=dvwa
+  container_image=docker.io/vulnerables/web-dvwa:latest
+  k8s_pod_name=dvwa-7f8c795d5f-zkm4n
+  k8s_ns_name=apps
+  user=www-data (uid 33)
+
+Log completo: dvwa-falco-real-attack.log
+Visible en vivo en Grafana: panel "Falco - detecciones en vivo" del dashboard
+"DVWA - Defense in Depth" (http://grafana.local/d/dvwa-defense-in-depth),
+alimentado via Loki/Promtail.

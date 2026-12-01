@@ -1,0 +1,19 @@
+# Chart aqua/trivy-operator 0.38.1, namespace trivy-system.
+# Tuning para un nodo chico: sin esto los scan jobs vencen por deadline (5m por defecto)
+# y nunca se genera el VulnerabilityReport.
+
+# OJO: es clave de PRIMER NIVEL (no "operator.targetNamespaces", que Helm ignora sin avisar).
+targetNamespaces: apps
+
+operator:
+  scanJobTimeout: 20m
+  scanJobsConcurrentLimit: 1
+
+trivy:
+  timeout: 15m0s
+  # Mirrors de Google para evitar el rate-limit de ghcr.io
+  dbRepository: mirror.gcr.io/aquasec/trivy-db
+  javaDbRepository: mirror.gcr.io/aquasec/trivy-java-db
+  resources:
+    limits:
+      memory: 2Gi

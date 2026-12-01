@@ -1,0 +1,136 @@
+LAB K8S - DEFENSE IN DEPTH - COMANDOS DE REFERENCIA
+=====================================================
+Plataformas: Windows (Docker Desktop + WSL2) y Linux (Docker). Clúster: kind ("lab").
+
+CREDENCIALES
+-------------
+Grafana:     admin / admin123   -> http://grafana.local
+             Dashboard:            http://grafana.local/d/dvwa-defense-in-depth
+Prometheus:  (sin login)        -> http://prometheus.local
+DVWA:        admin / password   -> http://dvwa.local
+
+Archivo hosts DEL HOST (una sola vez):
+  127.0.0.1 dvwa.local grafana.local prometheus.local
+  Windows: C:\Windows\System32\drivers\etc\hosts  (Bloc de notas como administrador)
+  Linux:   /etc/hosts                              (sudo)
+
+
+ATAJO "lab" (en los pasos de abajo, "lab" significa esto)
+-----------------------------------------------------------
+Windows (PowerShell, parado en la carpeta del repo). Pegar una vez por sesión:
+  function lab { powershell -ExecutionPolicy Bypass -File .\lab.ps1 @args }
+Linux:
+  alias lab=./lab.sh
+
+Dos tipos de comando en este archivo:
+  [HOST]  se corren en la terminal normal (PowerShell o bash)
+  [SHELL] se corren DENTRO de "lab shell" (trae kubectl con alias k, helm, trivy)
+
+
+A. LEVANTAR / APAGAR EL LAB                                          [HOST]
+------------------------------------------------------------------------------
+Levantar todo (1ra vez 10-20 min; despues es idempotente):
+  lab up
+Paso a paso, en orden:
+  lab up cluster      -> contenedor kind + ingress-nginx
+  lab up dvwa
+  lab up trivy
+  lab up falco
+  lab up monitoring   -> Prometheus/Grafana + Loki + alertas + dashboard
+
+Estado general:              lab status
+Abrir shell del lab:         lab shell          (salir con: exit)
+
+Pausar sin perder nada (libera CPU/RAM):   docker stop lab-control-plane
+Reanudar:                                   docker start lab-control-plane
+                                            (o directamente "lab status", que lo arranca solo)
+Borrar el clúster entero (IRREVERSIBLE):    lab down
+
+Primera vez en DVWA (navegador): login admin/password -> "Create / Reset Database"
+-> volver a loguearse -> DVWA Security -> Low -> Submit.
+
+
+0. CHEQUEO PREVIO A LA DEMO                                          [HOST]
+------------------------------------------------------------------------------
+lab status
+  -> la seccion "Pods que NO estan Running/Completed" solo debe mostrar el encabezado.
+Abrir en el navegador: dvwa.local, grafana.local (dashboard), prometheus.local
+
+
+CASO 1 - TRIVY CLI (pre-deploy)                                      [HOST]
+------------------------------------------------------------------------------
+lab scan                 -> tabla CRITICAL/HIGH de vulnerables/web-dvwa:latest
+lab scan --save          -> guarda evidencia/dvwa-trivy-<fecha>.json y .txt
+
+Referencia (DB ago-2026): 805 vulns (254 CRITICAL / 551 HIGH) + secreto snakeoil.
+Los numeros cambian con la fecha de la base de Trivy.
+
+
+CASO 2 - TRIVY OPERATOR (continuo, in-cluster)                       [SHELL]
+------------------------------------------------------------------------------
+k get vulnerabilityreports -n apps
+
+REPORT=$(k get vulnerabilityreports -n apps -o jsonpath='{.items[0].metadata.name}')
+k get vulnerabilityreport -n apps "$REPORT" -o jsonpath='{.report.summary}'; echo
+
+Si todavia no aparece (tarda varios minutos despues de "lab up trivy"):
+  k get jobs -n trivy-system
+  k get vulnerabilityreports -n apps -w
+
+
+CASO 3 - FALCO (deteccion runtime)
+------------------------------------------------------------------------------
+Terminal A, dejar abierta en vivo:                                   [HOST]
+  lab falco-logs
+
+Navegador:
+  1. http://dvwa.local -> login admin/password
+  2. DVWA Security -> Low
+  3. Command Injection -> campo IP:  127.0.0.1 && id   -> Submit
+
+Esperado en Terminal A: "Shell spawned by untrusted binary" con
+  container_name=dvwa, k8s_ns_name=apps, k8s_pod_name=dvwa-...
+
+Ver tambien en vivo: http://grafana.local/d/dvwa-defense-in-depth (panel de logs de Falco)
+
+
+CASO 4 - PROMETHEUS/GRAFANA (estres -> alerta)                       [SHELL]
+------------------------------------------------------------------------------
+DVWA_POD=$(k get pods -n apps -l app=dvwa -o jsonpath='{.items[0].metadata.name}')
+
+k exec -n apps "$DVWA_POD" -- sh -c 'for i in 1 2; do ( while true; do :; done & ); done; sleep 150'
+
+Mientras corre, mirar:
+  http://grafana.local/d/dvwa-defense-in-depth  (panel CPU + panel "Alertas activas")
+  http://prometheus.local/alerts                (DVWAHighCPUUsage: pending -> firing ~1-2 min)
+
+LIMPIEZA (siempre correr al terminar):
+  k exec -n apps "$DVWA_POD" -- sh -c "pkill -9 -f 'while true'; pkill -9 -f 'sh -c for i in 1 2'; echo done"
+
+
+SI ALGO FALLA
+------------------------------------------------------------------------------
+"port is already allocated" en lab up cluster -> algo usa el 80/443 (IIS, Apache, otro contenedor)
+dvwa.local no abre                            -> falta la linea en el hosts del HOST
+Clúster no responde tras reiniciar la PC      -> abrir Docker Desktop y correr "lab status"
+Panel de Falco vacio en Grafana               -> esperar 1-2 min a que Promtail envie logs a Loki
+Un paso fallo a la mitad                      -> volver a correr ese "lab up <paso>"
+
+
+EVIDENCIA GUARDADA (carpeta evidencia/, demo original sobre MicroK8s)
+------------------------------------------------------------------------------
+dvwa-trivy.txt / .json                        -> escaneo CLI
+dvwa-trivy-operator-report.yaml + summary.txt -> reporte del operator
+dvwa-falco-detection.log + summary.txt        -> prueba controlada (kubectl exec)
+dvwa-falco-real-attack.log + summary.txt      -> explotacion real via navegador
+dvwa-prometheus-alert.json + summary.txt      -> alerta de CPU disparada
+
+
+ALTERNATIVA: MICROK8S NATIVO (Linux)
+------------------------------------------------------------------------------
+Mismos comandos de los casos 2-4, en la terminal normal con:
+  alias k='microk8s kubectl'
+Caso 1:   trivy image vulnerables/web-dvwa:latest --severity CRITICAL,HIGH
+Caso 3:   FALCO_POD=$(k get pods -n falco -o jsonpath='{.items[0].metadata.name}')
+          k logs -n falco "$FALCO_POD" -c falco -f
+Instalacion: ver README.md, seccion 10.

@@ -1,0 +1,6 @@
+# Los scripts bash se ejecutan dentro de un contenedor Linux: SIEMPRE LF, aunque se
+# clone en Windows (con CRLF bash falla con "$'\r': command not found").
+*.sh  text eol=lf
+*.ps1 text eol=crlf
+*.yaml text eol=lf
+Dockerfile text eol=lf

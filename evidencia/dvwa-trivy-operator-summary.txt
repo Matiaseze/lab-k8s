@@ -1,0 +1,21 @@
+Caso 2 - Trivy Operator (escaneo continuo in-cluster)
+======================================================
+Fecha de generacion: 2026-08-27 19:25:08 -0300
+Namespace escaneado: apps (operator.targetNamespaces=apps)
+Recurso: ReplicaSet dvwa-7f8c795d5f -> contenedor dvwa
+Imagen: vulnerables/web-dvwa:latest
+Digest: sha256:dae203fe11646a86937bf04db0079adef295f426da68a92b40e3b181f337daa7
+Scanner: Trivy 0.74.0
+
+Resumen de vulnerabilidades:
+{
+    "criticalCount": 254,
+    "highCount": 551,
+    "lowCount": 116,
+    "mediumCount": 642,
+    "noneCount": 0,
+    "unknownCount": 12
+}
+
+Generado por: Trivy Operator (Helm release trivy-operator, namespace trivy-system)
+Reporte completo (YAML del recurso Kubernetes): dvwa-trivy-operator-report.yaml

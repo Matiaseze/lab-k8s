@@ -1,0 +1,26 @@
+Caso 4 - Prometheus/Grafana (monitoreo y alertas)
+======================================================
+Fecha de generacion: 2026-08-27 19:57:07 -0300
+Stack: kube-prometheus-stack (Helm, namespace monitoring)
+Regla personalizada: manifest/dvwa-alerts.yaml (PrometheusRule dvwa-stress-alerts)
+
+Prueba realizada: estres de CPU dentro del pod de DVWA via kubectl exec
+(2 busy-loops en paralelo, ~2 min sostenidos), simulando el impacto de un
+ataque activo (ej. explotacion via command injection consumiendo CPU).
+
+Evolucion del uso de CPU (sum(rate(container_cpu_usage_seconds_total[2m]))):
+  t=20s   -> 0.36 cores  (estado alerta: inactive)
+  t=40s   -> 0.67 cores  (estado alerta: inactive)
+  t=60s   -> 1.18 cores  (estado alerta: pending, supero el umbral de 0.5)
+  t=80s   -> 1.38 cores  (estado alerta: pending)
+  t=100s  -> 2.00 cores  (estado alerta: pending)
+  t=120s  -> 1.83 cores  (estado alerta: FIRING)
+
+Alerta disparada: DVWAHighCPUUsage
+Umbral: > 0.5 cores sostenido durante 1m (request del pod: 250m, sin limit)
+Confirmada en Alertmanager (estado "active") - ver dvwa-prometheus-alert.json
+
+Acceso a la UI:
+  Grafana:    http://grafana.local     (admin / admin123)
+  Prometheus: http://prometheus.local
+  (requiere agregar "127.0.0.1 grafana.local prometheus.local" a /etc/hosts)

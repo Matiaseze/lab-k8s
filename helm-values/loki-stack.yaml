@@ -1,0 +1,18 @@
+# Chart grafana/loki-stack 2.10.3 (deprecado pero funcional), namespace monitoring.
+# Release name: "loki" (Promtail empuja a http://loki:3100).
+# Loki single-binary sin persistencia (lab de corta duración) + Promtail DaemonSet.
+
+loki:
+  # Si queda en true choca con Prometheus (default de kube-prometheus-stack) y Grafana
+  # no arranca: "Only one datasource per organization can be marked as default".
+  isDefault: false
+  datasource:
+    # El panel de Falco de manifest/dvwa-dashboard.yaml referencia uid "loki".
+    uid: loki
+
+promtail:
+  enabled: true
+
+# Pod de test (bats) innecesario para el lab.
+test_pod:
+  enabled: false

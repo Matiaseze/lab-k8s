@@ -1,0 +1,58 @@
+[
+    {
+        "annotations": {
+            "description": "El pod dvwa-7f8c795d5f-zkm4n (namespace apps) esta usando mas de 0.5 cores sostenido durante 1m (request configurado: 250m, sin limit).",
+            "summary": "DVWA pod dvwa-7f8c795d5f-zkm4n bajo estres de CPU"
+        },
+        "endsAt": "2026-08-27T23:00:17.566Z",
+        "fingerprint": "482a080e77c0c7fc",
+        "receivers": [
+            {
+                "name": "null"
+            }
+        ],
+        "startsAt": "2026-08-27T22:56:17.566Z",
+        "status": {
+            "inhibitedBy": [],
+            "mutedBy": [],
+            "silencedBy": [],
+            "state": "active"
+        },
+        "updatedAt": "2026-08-27T22:56:17.568Z",
+        "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph?g0.expr=sum+by+%28pod%29+%28rate%28container_cpu_usage_seconds_total%7Bcontainer%3D%22dvwa%22%2Cnamespace%3D%22apps%22%2Cpod%3D~%22dvwa-.%2A%22%7D%5B2m%5D%29%29+%3E+0.5&g0.tab=1",
+        "labels": {
+            "alertname": "DVWAHighCPUUsage",
+            "pod": "dvwa-7f8c795d5f-zkm4n",
+            "prometheus": "monitoring/kube-prometheus-stack-prometheus",
+            "severity": "warning"
+        }
+    },
+    {
+        "annotations": {
+            "description": "This is an alert meant to ensure that the entire alerting pipeline is functional.\nThis alert is always firing, therefore it should always be firing in Alertmanager\nand always fire against a receiver. There are integrations with various notification\nmechanisms that send a notification when this alert is not firing. For example the\n\"DeadMansSnitch\" integration in PagerDuty.\n",
+            "runbook_url": "https://runbooks.prometheus-operator.dev/runbooks/general/watchdog",
+            "summary": "An alert that should always be firing to certify that Alertmanager is working properly."
+        },
+        "endsAt": "2026-08-27T22:59:45.800Z",
+        "fingerprint": "7da76e02b5888fb5",
+        "receivers": [
+            {
+                "name": "null"
+            }
+        ],
+        "startsAt": "2026-08-27T22:51:15.800Z",
+        "status": {
+            "inhibitedBy": [],
+            "mutedBy": [],
+            "silencedBy": [],
+            "state": "active"
+        },
+        "updatedAt": "2026-08-27T22:55:45.808Z",
+        "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph?g0.expr=vector%281%29&g0.tab=1",
+        "labels": {
+            "alertname": "Watchdog",
+            "prometheus": "monitoring/kube-prometheus-stack-prometheus",
+            "severity": "none"
+        }
+    }
+]

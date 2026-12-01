@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dvwa-stress-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: dvwa-demo.rules
+      rules:
+        - alert: DVWAHighCPUUsage
+          expr: sum(rate(container_cpu_usage_seconds_total{namespace="apps", pod=~"dvwa-.*", container="dvwa"}[2m])) by (pod) > 0.5
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DVWA pod {{ $labels.pod }} bajo estres de CPU"
+            description: "El pod {{ $labels.pod }} (namespace apps) esta usando mas de 0.5 cores sostenido durante 1m (request configurado: 250m, sin limit)."
+        - alert: DVWAHighMemoryUsage
+          expr: sum(container_memory_working_set_bytes{namespace="apps", pod=~"dvwa-.*", container="dvwa"}) by (pod) / (1024*1024*1024) > 0.8
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DVWA pod {{ $labels.pod }} cerca del limite de memoria"
+            description: "Uso de memoria por encima de 800Mi (limit del contenedor: 1Gi)."

@@ -1,0 +1,17 @@
+# Chart falcosecurity/falco 9.1.0 (Falco 0.44.1), namespace falco, DaemonSet.
+
+# Driver eBPF moderno: no compila ni carga módulos de kernel; requiere BTF en el kernel
+# del host de Docker (/sys/kernel/btf/vmlinux).
+driver:
+  kind: modern_ebpf
+
+# Que los logs salgan al instante en "kubectl logs" (sin buffer).
+tty: true
+
+# Plugin "container" (0.7.1): resuelve pod/namespace/contenedor de cada syscall consultando
+# el socket del runtime. En kind el socket de containerd del nodo es el estándar
+# (/run/containerd/containerd.sock), que ya viene en la lista por defecto del chart.
+# En MicroK8s, sumar helm-values/falco-microk8s.yaml.
+collectors:
+  kubernetes:
+    enabled: false   # sin k8s-metacollector: alcanza con la metadata del runtime

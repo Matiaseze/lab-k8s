@@ -1,0 +1,10 @@
+# Overlay SOLO para MicroK8s (usar junto con falco.yaml):
+#   microk8s helm3 upgrade --install falco falco --repo https://falcosecurity.github.io/charts \
+#     --version 9.1.0 -n falco --create-namespace -f helm-values/falco.yaml -f helm-values/falco-microk8s.yaml
+# MicroK8s deja el socket de containerd en una ruta NO estándar. Si el plugin container no
+# apunta acá, las alertas de Falco llegan sin pod/namespace.
+collectors:
+  containerEngine:
+    engines:
+      cri:
+        sockets: ["/var/snap/microk8s/common/run/containerd.sock"]
