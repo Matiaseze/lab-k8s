@@ -1,6 +1,7 @@
 # kubeconfig generado por "lab up cluster" (contiene credenciales del clúster local)
 .kube/
-
+CLAUDE.md
+PLAN.md
 # Editores / SO
 .vscode/
 .idea/
