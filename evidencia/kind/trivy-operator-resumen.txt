@@ -1,0 +1,4 @@
+NAME                             REPOSITORY             TAG      SCANNER   AGE   CRITICAL   HIGH   MEDIUM   LOW   UNKNOWN
+replicaset-dvwa-78855d88d-dvwa   vulnerables/web-dvwa   latest   Trivy     7s    254        551    642      116   12
+
+replicaset-dvwa-78855d88d-dvwa: {"criticalCount":254,"highCount":551,"lowCount":116,"mediumCount":642,"noneCount":0,"unknownCount":12}

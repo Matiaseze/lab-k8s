@@ -18,6 +18,11 @@ spec:
       containers:
         - name: dvwa
           image: vulnerables/web-dvwa:latest
+          # El MariaDB viejo de esta imagen reserva memoria en proporción al límite de
+          # archivos abiertos. kind (containerd) entrega nofile=2^31 y el contenedor muere
+          # por OOMKilled antes de arrancar; se fija un límite razonable y se ejecuta el
+          # entrypoint original (/main.sh) de la imagen.
+          command: ["/bin/sh", "-c", "ulimit -n 65536 && exec /main.sh"]
           ports:
             - containerPort: 80
           resources:

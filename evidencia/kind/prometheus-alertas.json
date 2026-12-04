@@ -1,0 +1,16 @@
+[
+  {
+    "labels": {
+      "alertname": "DVWAHighCPUUsage",
+      "pod": "dvwa-78855d88d-dzn6j",
+      "severity": "warning"
+    },
+    "annotations": {
+      "description": "El pod dvwa-78855d88d-dzn6j (namespace apps) esta usando mas de 0.5 cores sostenido durante 1m (request configurado: 250m, sin limit).",
+      "summary": "DVWA pod dvwa-78855d88d-dzn6j bajo estres de CPU"
+    },
+    "state": "firing",
+    "activeAt": "2026-12-03T17:24:25.238473701Z",
+    "value": "1.6485820944444447e+00"
+  }
+]

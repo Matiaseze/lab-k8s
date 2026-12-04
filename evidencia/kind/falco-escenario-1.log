@@ -1,0 +1,6 @@
+# Escenario 1: Navegación normal
+# Login y recorrido de páginas, sin usar el módulo vulnerable
+# Payload: (navegación)
+# Inicio (UTC): 2026-12-03T17:22:30Z
+
+(sin alertas de Falco)

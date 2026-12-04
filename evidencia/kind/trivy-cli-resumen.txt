@@ -1,0 +1,7 @@
+Imagen: vulnerables/web-dvwa:latest
+Hallazgos (paquete+CVE): 1575
+CVE únicos: 439
+Por severidad: CRITICAL=254 HIGH=551 LOW=116 MEDIUM=642 UNKNOWN=12
+Con versión corregida disponible: 1380
+Secretos: Asymmetric Private Key (HIGH) en /etc/ssl/private/ssl-cert-snakeoil.key
+Base de datos de Trivy actualizada: 2026-12-03 13:06:23.121645681 +0000 UTC

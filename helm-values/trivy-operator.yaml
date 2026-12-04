@@ -11,9 +11,11 @@ operator:
 
 trivy:
   timeout: 15m0s
-  # Mirrors de Google para evitar el rate-limit de ghcr.io
-  dbRepository: mirror.gcr.io/aquasec/trivy-db
-  javaDbRepository: mirror.gcr.io/aquasec/trivy-java-db
+  # Las bases de vulnerabilidades ya vienen del mirror de Google en este chart:
+  #   dbRegistry: mirror.gcr.io      + dbRepository: aquasec/trivy-db
+  #   javaDbRegistry: mirror.gcr.io  + javaDbRepository: aquasec/trivy-java-db
+  # NO poner "mirror.gcr.io/..." en dbRepository: el chart antepone dbRegistry y la URL queda
+  # duplicada (mirror.gcr.io/mirror.gcr.io/...) -> MANIFEST_UNKNOWN y ningún reporte.
   resources:
     limits:
       memory: 2Gi

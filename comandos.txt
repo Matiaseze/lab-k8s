@@ -1,13 +1,14 @@
 LAB K8S - DEFENSE IN DEPTH - COMANDOS DE REFERENCIA
 =====================================================
 Plataformas: Windows (Docker Desktop + WSL2) y Linux (Docker). Clúster: kind ("lab").
+Puertos del host: 127.0.0.1:8080 (HTTP) y 127.0.0.1:8443 (HTTPS). Nunca expuestos a la LAN.
 
 CREDENCIALES
 -------------
-Grafana:     admin / admin123   -> http://grafana.local
-             Dashboard:            http://grafana.local/d/dvwa-defense-in-depth
-Prometheus:  (sin login)        -> http://prometheus.local
-DVWA:        admin / password   -> http://dvwa.local
+Grafana:     admin / admin123   -> http://grafana.local:8080
+             Dashboard:            http://grafana.local:8080/d/dvwa-defense-in-depth
+Prometheus:  (sin login)        -> http://prometheus.local:8080
+DVWA:        admin / password   -> http://dvwa.local:8080
 
 Archivo hosts DEL HOST (una sola vez):
   127.0.0.1 dvwa.local grafana.local prometheus.local
@@ -29,13 +30,13 @@ Dos tipos de comando en este archivo:
 
 A. LEVANTAR / APAGAR EL LAB                                          [HOST]
 ------------------------------------------------------------------------------
-Levantar todo (1ra vez 10-20 min; despues es idempotente):
+Levantar todo (1ra vez 10-20 min; después es idempotente):
   lab up
 Paso a paso, en orden:
   lab up cluster      -> contenedor kind + ingress-nginx
   lab up dvwa
   lab up trivy
-  lab up falco
+  lab up falco        -> si DVWA ya corría, lo reinicia (Falco tiene que verlo nacer)
   lab up monitoring   -> Prometheus/Grafana + Loki + alertas + dashboard
 
 Estado general:              lab status
@@ -53,8 +54,12 @@ Primera vez en DVWA (navegador): login admin/password -> "Create / Reset Databas
 0. CHEQUEO PREVIO A LA DEMO                                          [HOST]
 ------------------------------------------------------------------------------
 lab status
-  -> la seccion "Pods que NO estan Running/Completed" solo debe mostrar el encabezado.
-Abrir en el navegador: dvwa.local, grafana.local (dashboard), prometheus.local
+  -> la sección "Pods que NO están Running/Completed" solo debe mostrar el encabezado.
+Abrir en el navegador: dvwa.local:8080, grafana.local:8080 (dashboard), prometheus.local:8080
+
+Ensayo automático de Falco (plan B si el navegador falla en el examen):
+  lab falco-demo        -> corre los 5 escenarios y muestra las alertas de cada uno
+  lab falco-demo 3      -> solo el escenario 3
 
 
 CASO 1 - TRIVY CLI (pre-deploy)                                      [HOST]
@@ -62,8 +67,11 @@ CASO 1 - TRIVY CLI (pre-deploy)                                      [HOST]
 lab scan                 -> tabla CRITICAL/HIGH de vulnerables/web-dvwa:latest
 lab scan --save          -> guarda evidencia/dvwa-trivy-<fecha>.json y .txt
 
-Referencia (DB ago-2026): 805 vulns (254 CRITICAL / 551 HIGH) + secreto snakeoil.
-Los numeros cambian con la fecha de la base de Trivy.
+Los números cambian con la fecha de la base de Trivy (ver evidencia/kind-*/resumen.md).
+Qué decir: Trivy encuentra vulnerabilidades CONOCIDAS (CVE publicados) en los paquetes de la
+imagen. No ve fallas propias del código (la Command Injection de DVWA no es un CVE) y por sí
+solo NO bloquea el despliegue: para eso hace falta un gate (CI con --exit-code 1 o un
+admission controller).
 
 
 CASO 2 - TRIVY OPERATOR (continuo, in-cluster)                       [SHELL]
@@ -73,64 +81,92 @@ k get vulnerabilityreports -n apps
 REPORT=$(k get vulnerabilityreports -n apps -o jsonpath='{.items[0].metadata.name}')
 k get vulnerabilityreport -n apps "$REPORT" -o jsonpath='{.report.summary}'; echo
 
-Si todavia no aparece (tarda varios minutos despues de "lab up trivy"):
+Si todavía no aparece (tarda varios minutos después de "lab up trivy"):
   k get jobs -n trivy-system
   k get vulnerabilityreports -n apps -w
 
 
-CASO 3 - FALCO (deteccion runtime)
+CASO 3 - FALCO: COMPORTAMIENTO NORMAL vs. EXPLOTACIÓN
 ------------------------------------------------------------------------------
 Terminal A, dejar abierta en vivo:                                   [HOST]
   lab falco-logs
 
-Navegador:
-  1. http://dvwa.local -> login admin/password
-  2. DVWA Security -> Low
-  3. Command Injection -> campo IP:  127.0.0.1 && id   -> Submit
+Navegador: http://dvwa.local:8080 -> login admin/password -> DVWA Security: Low
+Después, en el módulo "Command Injection", ir probando y mirando la Terminal A:
 
-Esperado en Terminal A: "Shell spawned by untrusted binary" con
-  container_name=dvwa, k8s_ns_name=apps, k8s_pod_name=dvwa-...
+  Paso  Qué hago (campo IP)                     Qué pasa en el contenedor           Falco
+  ----  --------------------------------------  ----------------------------------  ---------------------------------
+  1     Navegar por DVWA (sin usar el módulo)   solo Apache/PHP, ningún proceso     nada
+  2     127.0.0.1                               apache2 -> sh -c "ping -c 4 ..."    Notice "Shell spawned by untrusted
+                                                                                    binary" (command=...ping...)
+  3     127.0.0.1; id; uname -a                 apache2 -> sh -> ping, id, uname    la MISMA regla; el ataque se ve en
+                                                                                    command=sh -c ping -c 4 127.0.0.1; id...
+  4     127.0.0.1; grep -rl 'BEGIN PRIVATE' /etc/ssl
+                                                apache2 -> sh -> grep               la anterior + Warning "Grep private
+                                                                                    keys or passwords activities found"
+  5     (Terminal B) lab shell -> k exec -it -n apps deploy/dvwa -- sh
+                                                runc -> sh con TTY (operador)       Notice "A shell was spawned in a
+                                                                                    container with an attached terminal"
 
-Ver tambien en vivo: http://grafana.local/d/dvwa-defense-in-depth (panel de logs de Falco)
+Qué decir:
+  - Falco no ve HTTP ni el payload: ve SYSCALLS (execve de sh, grep...) con su árbol de procesos.
+  - El paso 2 ya alerta aunque sea uso legítimo: DVWA usa shell_exec() para el ping, y un
+    servidor web que lanza una shell es sospechoso POR DISEÑO. La regla detecta el mecanismo,
+    no la intención. Lo que separa 2 de 3 es la línea de comando (";", "id") -> un analista
+    (o una regla más fina) tiene que mirarla. Alerta != intrusión confirmada.
+  - El paso 5 es un administrador haciendo su trabajo y también alerta -> contexto (RBAC,
+    auditoría de kubectl exec) para descartar el falso positivo.
+  - Falco DETECTA, no bloquea: el comando ya se ejecutó cuando llega la alerta.
+
+En Grafana: http://grafana.local:8080/d/dvwa-defense-in-depth (panel de logs de Falco vía Loki)
 
 
-CASO 4 - PROMETHEUS/GRAFANA (estres -> alerta)                       [SHELL]
+CASO 4 - PROMETHEUS/GRAFANA (estrés -> alerta)                       [SHELL]
 ------------------------------------------------------------------------------
 DVWA_POD=$(k get pods -n apps -l app=dvwa -o jsonpath='{.items[0].metadata.name}')
 
-k exec -n apps "$DVWA_POD" -- sh -c 'for i in 1 2; do ( while true; do :; done & ); done; sleep 150'
+k exec -n apps "$DVWA_POD" -- sh -c 'for i in 1 2; do nohup sh -c "while true; do :; done" >/dev/null 2>&1 & done'
+  (retorna enseguida; los 2 busy-loops quedan corriendo dentro del contenedor)
 
 Mientras corre, mirar:
-  http://grafana.local/d/dvwa-defense-in-depth  (panel CPU + panel "Alertas activas")
-  http://prometheus.local/alerts                (DVWAHighCPUUsage: pending -> firing ~1-2 min)
+  http://grafana.local:8080/d/dvwa-defense-in-depth  (panel CPU + panel "Alertas activas")
+  http://prometheus.local:8080/alerts                (DVWAHighCPUUsage: pending -> firing ~1-2 min)
 
 LIMPIEZA (siempre correr al terminar):
-  k exec -n apps "$DVWA_POD" -- sh -c "pkill -9 -f 'while true'; pkill -9 -f 'sh -c for i in 1 2'; echo done"
+  k exec -n apps "$DVWA_POD" -- sh -c "pkill -9 -f '[w]hile true'; echo done"
+  (los corchetes evitan que pkill mate a esta misma sh)
+
+Qué decir: la alerta dice "la CPU está alta", NO "hay un ataque". Puede ser un pico legítimo
+de tráfico, un bug o un minero de criptomonedas. Correlacionarla con Falco (¿hubo una shell
+inyectada antes?) es lo que la convierte en indicio de incidente.
+
+
+GENERAR / CONSULTAR EVIDENCIA                                        [HOST]
+------------------------------------------------------------------------------
+lab evidence     -> evidencia/kind-AAAA-MM-DD/ con resumen.md (Trivy CLI y Operator, 5 escenarios
+                    de Falco, Prometheus/Alertmanager, Loki/Grafana). Tarda 10-30 min.
+
+evidencia/kind-2026-12-03/      -> evidencia del entorno actual (kind), usar ésta en el examen
+evidencia/microk8s-2026-08/     -> evidencia original sobre MicroK8s (histórica, no se pisa)
 
 
 SI ALGO FALLA
 ------------------------------------------------------------------------------
-"port is already allocated" en lab up cluster -> algo usa el 80/443 (IIS, Apache, otro contenedor)
-dvwa.local no abre                            -> falta la linea en el hosts del HOST
+"port is already allocated" en lab up cluster -> algo usa el 8080/8443 (otro contenedor, IIS...)
+dvwa.local:8080 no abre                       -> falta la línea en el hosts del HOST
 Clúster no responde tras reiniciar la PC      -> abrir Docker Desktop y correr "lab status"
-Panel de Falco vacio en Grafana               -> esperar 1-2 min a que Promtail envie logs a Loki
-Un paso fallo a la mitad                      -> volver a correr ese "lab up <paso>"
-
-
-EVIDENCIA GUARDADA (carpeta evidencia/, demo original sobre MicroK8s)
-------------------------------------------------------------------------------
-dvwa-trivy.txt / .json                        -> escaneo CLI
-dvwa-trivy-operator-report.yaml + summary.txt -> reporte del operator
-dvwa-falco-detection.log + summary.txt        -> prueba controlada (kubectl exec)
-dvwa-falco-real-attack.log + summary.txt      -> explotacion real via navegador
-dvwa-prometheus-alert.json + summary.txt      -> alerta de CPU disparada
+Falco no alerta con la Command Injection      -> DVWA arrancó antes que Falco: lab up falco
+                                                 (lo reinicia) o k rollout restart deploy/dvwa -n apps
+Panel de Falco vacío en Grafana               -> esperar 1-2 min a que Promtail envíe logs a Loki
+Un paso falló a la mitad                      -> volver a correr ese "lab up <paso>"
 
 
 ALTERNATIVA: MICROK8S NATIVO (Linux)
 ------------------------------------------------------------------------------
 Mismos comandos de los casos 2-4, en la terminal normal con:
   alias k='microk8s kubectl'
+URLs sin ":8080" (el addon ingress usa el puerto 80).
 Caso 1:   trivy image vulnerables/web-dvwa:latest --severity CRITICAL,HIGH
 Caso 3:   FALCO_POD=$(k get pods -n falco -o jsonpath='{.items[0].metadata.name}')
           k logs -n falco "$FALCO_POD" -c falco -f
-Instalacion: ver README.md, seccion 10.
+Instalación: ver README.md, sección 10.

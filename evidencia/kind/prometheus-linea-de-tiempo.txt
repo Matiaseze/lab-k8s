@@ -1,0 +1,12 @@
+# Estrés de CPU en DVWA: 2 busy-loops desde 2026-12-03T17:23:30Z
+# Regla: rate(...[2m]) > 0.5 durante 1m. Muestreo cada ~20 s.
+t(s)     CPU(cores)   estado
+0        0.002        inactive
+20       0.002        inactive
+40       0.594        inactive
+60       0.808        inactive
+80       1.106        inactive
+101      1.654        pending
+121      1.711        pending
+141      1.71         pending
+161      1.815        firing

@@ -1,0 +1,7 @@
+== Datasources
+Alertmanager	uid=alertmanager	default=false
+Loki	uid=loki	default=false
+Prometheus	uid=prometheus	default=true
+
+== Dashboard
+DVWA - Defense in Depth	uid=dvwa-defense-in-depth	/d/dvwa-defense-in-depth/dvwa-defense-in-depth

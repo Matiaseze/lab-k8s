@@ -77,6 +77,27 @@ step_falco() {
   log "Falco (namespace falco, driver modern_ebpf)"
   hi falco falco https://falcosecurity.github.io/charts "$FALCO_VERSION" falco \
     -f helm-values/falco.yaml --wait --timeout 10m
+  dvwa_after_falco
+}
+
+# Falco arma el árbol de procesos (padre, abuelo...) siguiendo los fork/exec que ve desde que
+# arranca. En kind corre anidado (otro PID namespace dentro del contenedor-nodo) y no logra
+# reconstruir la ascendencia de procesos que YA existían: si los workers de Apache nacieron antes
+# que Falco, la shell inyectada queda sin "proc.pname" y la regla "Run shell untrusted" no dispara.
+# Solución: si DVWA arrancó antes que Falco, reiniciarlo para que Falco vea nacer sus procesos.
+dvwa_after_falco() {
+  local t_dvwa t_falco
+  t_dvwa=$(kubectl get pods -n apps -l app=dvwa --field-selector=status.phase=Running \
+             -o jsonpath='{.items[0].status.startTime}' 2>/dev/null || true)
+  t_falco=$(kubectl get pods -n falco -l app.kubernetes.io/name=falco --field-selector=status.phase=Running \
+             -o jsonpath='{.items[0].status.startTime}' 2>/dev/null || true)
+  [ -n "$t_dvwa" ] && [ -n "$t_falco" ] || return 0
+  if [[ "$t_dvwa" < "$t_falco" ]]; then
+    warn "DVWA ($t_dvwa) arrancó antes que Falco ($t_falco): se reinicia para que Falco registre su árbol de procesos."
+    kubectl -n apps rollout restart deploy/dvwa
+    kubectl -n apps rollout status deploy/dvwa --timeout=5m
+    sleep 15   # Apache + MariaDB terminan de iniciar (las probes son tcpSocket)
+  fi
 }
 
 step_monitoring() {
@@ -96,14 +117,14 @@ print_access() {
 ==========================================================================
  Lab arriba. Si no lo hiciste, agregá al archivo hosts del SISTEMA HOST:
    127.0.0.1 dvwa.local grafana.local prometheus.local
-     Linux/macOS: /etc/hosts
-     Windows:     C:\Windows\System32\drivers\etc\hosts (como administrador)
+     Linux:   /etc/hosts
+     Windows: C:\Windows\System32\drivers\etc\hosts (como administrador)
 
- DVWA        http://dvwa.local        admin / password
+ DVWA        http://dvwa.local:8080        admin / password
              (1ra vez: "Create / Reset Database", luego DVWA Security -> Low)
- Grafana     http://grafana.local     admin / admin123
-             Dashboard: http://grafana.local/d/dvwa-defense-in-depth
- Prometheus  http://prometheus.local
+ Grafana     http://grafana.local:8080     admin / admin123
+             Dashboard: http://grafana.local:8080/d/dvwa-defense-in-depth
+ Prometheus  http://prometheus.local:8080
 ==========================================================================
 EOF
 }
@@ -162,6 +183,10 @@ Uso: lab <comando> [opciones]
   status          Estado del nodo, pods con problemas, ingress y releases de Helm.
   scan [--save]   Trivy CLI pre-deploy sobre la imagen de DVWA (--save guarda en evidencia/).
   falco-logs      Sigue en vivo las alertas de Falco.
+  falco-demo [n]  Ejecuta los escenarios de Falco (1 normal, 2 uso legítimo, 3-4 explotación,
+                  5 kubectl exec) contra DVWA y muestra las alertas de cada uno. Sin n = todos.
+  evidence        Genera toda la evidencia en evidencia/kind-AAAA-MM-DD/ (Trivy CLI y Operator,
+                  Falco, Prometheus/Alertmanager, Loki/Grafana) con un resumen.md.
   shell           Shell interactiva con kubectl (alias k), helm, kind y trivy.
   down [-y]       Borra el clúster (pide confirmación salvo -y).
   help            Esta ayuda.
@@ -174,6 +199,8 @@ case "$cmd" in
   status)     cmd_status ;;
   scan)       cmd_scan "$@" ;;
   falco-logs) need_cluster; kubectl logs -n falco -l app.kubernetes.io/name=falco -c falco -f --tail=20 ;;
+  falco-demo) need_cluster; source scripts/evidencia.sh; cmd_falco_demo "$@" ;;
+  evidence)   source scripts/evidencia.sh; cmd_evidence ;;
   shell)      cluster_exists && need_cluster; exec bash ;;
   down)       cmd_down "$@" ;;
   help|-h|--help) usage ;;

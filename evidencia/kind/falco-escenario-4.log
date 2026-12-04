@@ -1,0 +1,7 @@
+# Escenario 4: Explotación: búsqueda de credenciales
+# Command Injection: se buscan claves privadas en el contenedor
+# Payload: 127.0.0.1; grep -rl 'BEGIN PRIVATE' /etc/ssl
+# Inicio (UTC): 2026-12-03T17:23:06Z
+
+17:23:10.052414179: Notice Shell spawned by untrusted binary | parent_exe=/usr/sbin/apache2 parent_exepath=/usr/sbin/apache2 pcmdline=apache2 -k start gparent=containerd-shim ggparent=<NA> aname[4]=<NA> aname[5]=<NA> aname[6]=<NA> aname[7]=<NA> evt_type=execve user=<NA> user_uid=33 user_loginuid=-1 process=sh proc_exepath=/bin/dash parent=apache2 command=sh -c ping  -c 4 127.0.0.1; grep -rl 'BEGIN PRIVATE' /etc/ssl terminal=0 exe_flags=EXE_LOWER_LAYER container_id=1a431c1c61e5 container_name=dvwa container_image_repository=docker.io/vulnerables/web-dvwa container_image_tag=latest k8s_pod_name=dvwa-78855d88d-dzn6j k8s_ns_name=apps
+17:23:13.057903176: Warning Grep private keys or passwords activities found | evt_type=execve user=<NA> user_uid=33 user_loginuid=-1 process=grep proc_exepath=/bin/grep parent=sh command=grep -rl BEGIN PRIVATE /etc/ssl terminal=0 exe_flags=EXE_LOWER_LAYER container_id=1a431c1c61e5 container_name=dvwa container_image_repository=docker.io/vulnerables/web-dvwa container_image_tag=latest k8s_pod_name=dvwa-78855d88d-dzn6j k8s_ns_name=apps

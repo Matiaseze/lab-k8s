@@ -1,0 +1,6 @@
+# Escenario 5: Acceso administrativo con kubectl exec
+# Un operador abre una shell interactiva (con TTY) en el pod: acción legítima
+# Payload: EXEC
+# Inicio (UTC): 2026-12-03T17:23:19Z
+
+17:23:23.207020230: Notice A shell was spawned in a container with an attached terminal | evt_type=execve user=root user_uid=0 user_loginuid=-1 process=sh proc_exepath=/bin/dash parent=runc command=sh -c id; hostname; exit terminal=34816 exe_flags=EXE_WRITABLE|EXE_LOWER_LAYER container_id=1a431c1c61e5 container_name=dvwa container_image_repository=docker.io/vulnerables/web-dvwa container_image_tag=latest k8s_pod_name=dvwa-78855d88d-dzn6j k8s_ns_name=apps
